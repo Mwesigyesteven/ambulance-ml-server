@@ -13,6 +13,7 @@ app = Flask(__name__)
 CORS(app)
 
 MODEL_FILE = "routing_model.pkl"
+
 MODEL_INFO = {
     "model_name": "No model trained yet",
     "accuracy": 0,
@@ -22,18 +23,86 @@ MODEL_INFO = {
     "is_active": False
 }
 
+ambulances = {
+    "AMB-001": {
+        "id": 1,
+        "ambulance_number": "AMB-001",
+        "current_lat": -1.977177,
+        "current_lng": 30.099091,
+        "status": "available",
+        "last_update": None,
+        "speed": 0,
+        "satellites": 0
+    }
+}
+
 @app.route("/", methods=["GET"])
 def home():
     return jsonify({
         "status": "success",
-        "message": "Smart Ambulance ML Server is running"
+        "message": "Smart Ambulance ML and GPS Server is running"
     })
 
 @app.route("/health", methods=["GET"])
 def health():
     return jsonify({
         "status": "healthy",
-        "message": "ML server is online"
+        "message": "ML and GPS server is online"
+    })
+
+@app.route("/update_position", methods=["POST"])
+def update_position():
+    try:
+        data = request.get_json()
+
+        if not data:
+            return jsonify({
+                "status": "error",
+                "message": "No JSON data received"
+            }), 400
+
+        ambulance_id = data.get("ambulance_id", "AMB-001")
+        lat = float(data.get("lat", 0))
+        lng = float(data.get("lng", 0))
+        speed = float(data.get("speed", 0))
+        altitude = float(data.get("altitude", 0))
+        satellites = int(data.get("satellites", 0))
+
+        if lat == 0 or lng == 0:
+            return jsonify({
+                "status": "error",
+                "message": "Invalid GPS coordinates"
+            }), 400
+
+        ambulances[ambulance_id] = {
+            "id": 1,
+            "ambulance_number": ambulance_id,
+            "current_lat": lat,
+            "current_lng": lng,
+            "status": "available",
+            "last_update": datetime.now().isoformat(),
+            "speed": speed,
+            "altitude": altitude,
+            "satellites": satellites
+        }
+
+        return jsonify({
+            "status": "success",
+            "message": "Position updated",
+            "ambulance": ambulances[ambulance_id]
+        })
+
+    except Exception as e:
+        return jsonify({
+            "status": "error",
+            "message": str(e)
+        }), 500
+
+@app.route("/get_ambulances", methods=["GET"])
+def get_ambulances():
+    return jsonify({
+        "status": "success",
+        "data": list(ambulances.values())
     })
 
 @app.route("/train", methods=["POST"])
@@ -194,6 +263,10 @@ def get_models():
 
 @app.route("/activate_model", methods=["POST"])
 def activate_model():
+    global MODEL_INFO
+
+    MODEL_INFO["is_active"] = True
+
     return jsonify({
         "status": "success",
         "message": "Model activated"
